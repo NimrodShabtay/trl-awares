@@ -99,6 +99,28 @@ logger = logging.get_logger(__name__)
 RewardFunc = Union[str, PreTrainedModel, Callable[[list, list], list[float]]]
 
 
+def count_value_groups_2d(tensor, target_value):
+    """Count groups of target_value in each row of 2D tensor"""
+    if tensor.dim() != 2:
+        raise ValueError("Input must be a 2D tensor")
+    
+    num_rows = tensor.shape[0]
+    results = torch.zeros(num_rows, dtype=torch.int)
+    
+    for i in range(num_rows):
+        row = tensor[i]
+        # Create boolean mask for target value
+        mask = row == target_value
+        
+        if torch.any(mask):
+            # Find transitions: where we enter a group of target_value
+            padded_mask = torch.cat([torch.tensor([False]), mask])
+            transitions = padded_mask[1:] & ~padded_mask[:-1]
+            results[i] = torch.sum(transitions)
+    
+    return results
+
+
 class GRPOTrainer(Trainer):
     """
     Trainer for the Group Relative Policy Optimization (GRPO) method. This algorithm was initially proposed in the
@@ -800,17 +822,19 @@ class GRPOTrainer(Trainer):
         batch_size = batch_size or input_ids.size(0)  # Chunk inputs into smaller batches to reduce memory peak
         all_logps = []
         all_entropies = []
-        for start in range(0, input_ids.size(0), batch_size):
+        img_start_idx = 0
+        for start in range(0, input_ids.size(0), batch_size):            
             input_ids_batch = input_ids[start : start + batch_size]
-            attention_mask_batch = attention_mask[start : start + batch_size]
-
+            num_images = count_value_groups_2d(input_ids_batch.cpu(), self.processing_class.image_token_id).sum().item()
+            # print(f"batch {start}: num images {num_images}, total: {img_start_idx + num_images}")
+            attention_mask_batch = attention_mask[start : start + batch_size]            
             # Build model inputs - check if the model supports logits_to_keep (some models and VLMs don't)
             model_inputs = {"input_ids": input_ids_batch, "attention_mask": attention_mask_batch}
 
             if image_grid_thw is not None and pixel_values is not None:
-                model_inputs["image_grid_thw"] = image_grid_thw[start : start + batch_size]
-                start_pixel_idx = image_grid_thw[:start].prod(-1).sum().item()
-                end_pixel_idx = image_grid_thw[: start + batch_size].prod(-1).sum().item()
+                model_inputs["image_grid_thw"] = image_grid_thw[img_start_idx : img_start_idx + num_images]
+                start_pixel_idx = image_grid_thw[:img_start_idx].prod(-1).sum().item()
+                end_pixel_idx = image_grid_thw[: img_start_idx + num_images].prod(-1).sum().item()
                 model_inputs["pixel_values"] = pixel_values[start_pixel_idx:end_pixel_idx]
             elif pixel_values is not None:
                 model_inputs["pixel_values"] = pixel_values[start : start + batch_size]
@@ -843,7 +867,9 @@ class GRPOTrainer(Trainer):
                 with torch.no_grad():
                     entropies = entropy_from_logits(logits)
                 all_entropies.append(entropies)
-
+            
+            img_start_idx += num_images
+            
         logps = torch.cat(all_logps, dim=0)
         entropies = torch.cat(all_entropies, dim=0) if compute_entropy else None
         return logps, entropies
@@ -999,6 +1025,7 @@ class GRPOTrainer(Trainer):
                 generation_batches = split_tensor_dict(generation_batch, self.args.steps_per_generation)
                 self._buffered_inputs = [unsplit_pixel_values_by_grid(batch) for batch in generation_batches]
             inputs = self._buffered_inputs[self._step % self.args.steps_per_generation]
+            assert sum(inputs['num_images_per_sample']) == inputs['image_grid_thw'].shape[0]
             self._step += 1
         else:
             # In evaluation, there is neither batch grouping for generation, nor multiple iterations, hence
@@ -1079,12 +1106,15 @@ class GRPOTrainer(Trainer):
         # [{"role": "user", "content": [{"type": "image"}, {"type": "text", "text": "What color is the sky?"}]}]
         kwargs = {}
         has_images = "image" in inputs[0]
+        num_images_per_sample = []
         if has_images:
             images = [example.get("image") for example in inputs]
-            kwargs = {"images": [[img] for img in images]}
+            kwargs = {"images": [img if isinstance(img, list) else [img] for img in images]} # if the images already in a list do not add another list
             for prompt in prompts:
                 if isinstance(prompt, list):  # i.e., when using conversational data
-                    prepare_multimodal_messages(prompt, num_images=1)
+                    num_images = prompt[-1]["content"].count("<image>")
+                    num_images_per_sample.append(num_images)
+                    prepare_multimodal_messages(prompt, num_images=num_images)
 
         prompts_text = [maybe_apply_chat_template(example, self.processing_class)["prompt"] for example in inputs]
 
@@ -1094,6 +1124,7 @@ class GRPOTrainer(Trainer):
             padding=True,
             padding_side="left",
             add_special_tokens=False,
+            max_length=8192,
             **kwargs,
         )
         prompt_inputs = super()._prepare_inputs(prompt_inputs)
@@ -1553,6 +1584,7 @@ class GRPOTrainer(Trainer):
             "completion_mask": completion_mask,
             "advantages": advantages,
             "num_items_in_batch": num_items_in_batch,
+            "num_images_per_sample": num_images_per_sample
         }
         if old_per_token_logps is not None:
             output["old_per_token_logps"] = old_per_token_logps

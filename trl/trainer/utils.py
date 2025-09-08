@@ -1597,7 +1597,7 @@ def print_prompt_completions_sample(
         table.add_row(Text(prompts[i]), Text(completions[i]), *reward_values, f"{advantages[i]:.2f}")
         table.add_section()  # Adds a separator between rows
 
-    panel = Panel(table, expand=False, title=f"Step {step}", border_style="bold white")
+    panel = Panel(table , expand=False, title=f"Step {step}", border_style="bold white")
     console.print(panel)
 
 
@@ -1735,14 +1735,20 @@ def split_tensor_dict(
     ]
     ```
     """
+    IMAGE_KEYS = ['pixel_values', 'image_grid_thw']
     first_tensor = next(tensor for tensor in tensor_dict.values() if tensor is not None)
+    num_images_in_sample = tensor_dict["num_images_per_sample"]
     chunk_size = first_tensor.shape[0] // num_chunks
     chunks = []
     for i in range(num_chunks):
         chunk_dict = {}
         for key, tensor in tensor_dict.items():
             if tensor is not None and (isinstance(tensor, list) or tensor.ndim > 0):
-                chunk_dict[key] = tensor[i * chunk_size : (i + 1) * chunk_size]
+                if key in IMAGE_KEYS:
+                    total_num_images = sum(num_images_in_sample[i * chunk_size : (i + 1) * chunk_size])
+                    chunk_dict[key] = tensor[i * total_num_images : (i + 1) * total_num_images]
+                else:
+                    chunk_dict[key] = tensor[i * chunk_size : (i + 1) * chunk_size]
             elif tensor is not None and tensor.ndim == 0:
                 chunk_dict[key] = tensor
             else:
@@ -1770,15 +1776,31 @@ def shuffle_sequence_dict(seq_dict: dict[str, Optional[Sequence]]) -> dict[str, 
     # Determine batch size from the first non-None sequence
     batch_size = len(next(v for v in seq_dict.values() if v is not None))
     permutation = torch.randperm(batch_size)
-
+    num_images_per_sample = seq_dict['num_images_per_sample']
     def permute(v: Optional[Sequence]) -> Optional[Sequence]:
         if v is None:
             return None
         if isinstance(v, torch.Tensor) and v.ndim == 0:
             return v
         if isinstance(v, torch.Tensor) and v.ndim >= 1:
-            return v[permutation]
-        return [v[i] for i in permutation]
+            if v.shape[0] > batch_size:
+                result = []
+                for i in permutation:
+                    n_imgs = num_images_per_sample[i]
+                    result.extend([v[n_imgs * i + j] for j in range(n_imgs)]) 
+                return torch.stack(result)
+            else:
+                return v[permutation]
+        
+        # For multi-image per prompt -> currently assuming two images only!
+        if len(v) > batch_size:            
+            result = []
+            for i in permutation:
+                n_imgs = num_images_per_sample[i]
+                result.extend([v[n_imgs*i + j] for j in range(n_imgs)]) 
+            return result
+        else:
+            return [v[i] for i in permutation]
 
     return {key: permute(val) for key, val in seq_dict.items()}
 

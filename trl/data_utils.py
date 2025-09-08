@@ -57,7 +57,9 @@ def prepare_multimodal_messages(messages: list[dict[str, Any]], num_images: int)
     ]
     ```
     """
-    image_included = False
+    hr_tool_pattern = "MORE PIXELS!"
+    image_included = False    
+    messages_to_add  = []
     for message in messages:
         if message["role"] == "system":
             if isinstance(message["content"], str):  # if already prepared, the content will be a list
@@ -65,7 +67,14 @@ def prepare_multimodal_messages(messages: list[dict[str, Any]], num_images: int)
         elif message["role"] == "user":
             if isinstance(message["content"], str) and not image_included:
                 placeholders = [{"type": "image"}] * num_images
-                message["content"] = [*placeholders, {"type": "text", "text": message["content"]}]
+                if len(placeholders) > 1:  # assume only 2 images for now               
+                    msg_contents = message["content"].replace("<image>", "").replace('\n', '').split(hr_tool_pattern)
+                    message["content"] = [placeholders[0], {"type": "text", "text": msg_contents[0]}]
+                    messages_to_add = [{"role": "assistant", "content": [{"type": "text", "text": f"{hr_tool_pattern}"}]},
+                                       {"role": "user", "content": [placeholders[-1]]}]
+                else:
+                    message["content"] = [*placeholders, {"type": "text", "text": message["content"]}]
+                
                 image_included = True
             elif isinstance(message["content"], str) and image_included:
                 message["content"] = [{"type": "text", "text": message["content"]}]
@@ -74,6 +83,9 @@ def prepare_multimodal_messages(messages: list[dict[str, Any]], num_images: int)
                 message["content"] = [{"type": "text", "text": message["content"]}]
         else:
             raise ValueError(f"Invalid role in message: {message['role']}. Expected 'user', 'assistant', or 'system'.")
+        
+    if messages_to_add:
+        messages += messages_to_add
 
 
 def is_conversational(example: dict[str, Any]) -> bool:
