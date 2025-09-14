@@ -1025,7 +1025,7 @@ class GRPOTrainer(Trainer):
                 generation_batches = split_tensor_dict(generation_batch, self.args.steps_per_generation)
                 self._buffered_inputs = [unsplit_pixel_values_by_grid(batch) for batch in generation_batches]
             inputs = self._buffered_inputs[self._step % self.args.steps_per_generation]
-            assert sum(inputs['num_images_per_sample']) == inputs['image_grid_thw'].shape[0]
+            assert sum(inputs['num_images_per_sample']) == inputs.get('image_grid_thw', inputs.get('pixel_values')).shape[0]
             self._step += 1
         else:
             # In evaluation, there is neither batch grouping for generation, nor multiple iterations, hence
