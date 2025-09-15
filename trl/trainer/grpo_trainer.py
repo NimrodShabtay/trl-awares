@@ -1109,11 +1109,11 @@ class GRPOTrainer(Trainer):
         num_images_per_sample = []
         if has_images:
             images = [example.get("image") for example in inputs]
-            kwargs = {"images": [img if isinstance(img, list) else [img] for img in images]} # if the images already in a list do not add another list
-            for prompt in prompts:
+            image_lists = [img if isinstance(img, list) else [img] for img in images] # if the images already in a list do not add another list
+            num_images_per_sample = [len(lst) for lst in image_lists]
+            kwargs = {"images": image_lists}
+            for prompt, num_images in zip(prompts, num_images_per_sample):
                 if isinstance(prompt, list):  # i.e., when using conversational data
-                    num_images = prompt[-1]["content"].count("<image>")
-                    num_images_per_sample.append(num_images)
                     prepare_multimodal_messages(prompt, num_images=num_images)
 
         prompts_text = [maybe_apply_chat_template(example, self.processing_class)["prompt"] for example in inputs]
