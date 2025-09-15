@@ -1124,7 +1124,6 @@ class GRPOTrainer(Trainer):
             padding=True,
             padding_side="left",
             add_special_tokens=False,
-            max_length=8192,
             **kwargs,
         )
         prompt_inputs = super()._prepare_inputs(prompt_inputs)
