@@ -1735,7 +1735,7 @@ def split_tensor_dict(
     ]
     ```
     """
-    IMAGE_KEYS = ['pixel_values', 'image_grid_thw']
+    IMAGE_KEYS = ['pixel_values', 'image_grid_thw', 'image_sizes']
     first_tensor = next(tensor for tensor in tensor_dict.values() if tensor is not None)
     num_images_in_sample = tensor_dict["num_images_per_sample"]
     chunk_size = first_tensor.shape[0] // num_chunks
