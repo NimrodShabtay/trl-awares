@@ -73,7 +73,10 @@ def prepare_multimodal_messages(messages: list[dict[str, Any]], num_images: int)
                     messages_to_add = [{"role": "assistant", "content": [{"type": "text", "text": f"{hr_tool_pattern}"}]},
                                        {"role": "user", "content": [placeholders[-1]]}]
                 else:
-                    message["content"] = [*placeholders, {"type": "text", "text": message["content"]}]
+                    message["content"] = [
+                        *placeholders,
+                        {"type": "text", "text": message["content"].replace("<image>", "").replace('\n', '')}
+                    ]
                 
                 image_included = True
             elif isinstance(message["content"], str) and image_included:

@@ -837,11 +837,11 @@ class GRPOTrainer(Trainer):
                 end_pixel_idx = image_grid_thw[: img_start_idx + num_images].prod(-1).sum().item()
                 model_inputs["pixel_values"] = pixel_values[start_pixel_idx:end_pixel_idx]
             elif pixel_values is not None:
-                model_inputs["pixel_values"] = pixel_values[start : start + batch_size]
+                model_inputs["pixel_values"] = pixel_values[start * num_images : (start + batch_size) * num_images]
             if pixel_attention_mask is not None:
                 model_inputs["pixel_attention_mask"] = pixel_attention_mask[start : start + batch_size]
             if image_sizes is not None:
-                model_inputs["image_sizes"] = image_sizes[start : start + batch_size]
+                model_inputs["image_sizes"] = image_sizes[start * num_images : (start + batch_size) * num_images]
 
             # Only add logits_to_keep if the model supports it
             if "logits_to_keep" in self.model_kwarg_keys:
@@ -1025,7 +1025,7 @@ class GRPOTrainer(Trainer):
                 generation_batches = split_tensor_dict(generation_batch, self.args.steps_per_generation)
                 self._buffered_inputs = [unsplit_pixel_values_by_grid(batch) for batch in generation_batches]
             inputs = self._buffered_inputs[self._step % self.args.steps_per_generation]
-            assert sum(inputs['num_images_per_sample']) == inputs['image_grid_thw'].shape[0]
+            assert sum(inputs['num_images_per_sample']) == inputs.get('image_grid_thw', inputs.get('pixel_values')).shape[0]
             self._step += 1
         else:
             # In evaluation, there is neither batch grouping for generation, nor multiple iterations, hence
@@ -1109,11 +1109,11 @@ class GRPOTrainer(Trainer):
         num_images_per_sample = []
         if has_images:
             images = [example.get("image") for example in inputs]
-            kwargs = {"images": [img if isinstance(img, list) else [img] for img in images]} # if the images already in a list do not add another list
-            for prompt in prompts:
+            image_lists = [img if isinstance(img, list) else [img] for img in images] # if the images already in a list do not add another list
+            num_images_per_sample = [len(lst) for lst in image_lists]
+            kwargs = {"images": image_lists}
+            for prompt, num_images in zip(prompts, num_images_per_sample):
                 if isinstance(prompt, list):  # i.e., when using conversational data
-                    num_images = prompt[-1]["content"].count("<image>")
-                    num_images_per_sample.append(num_images)
                     prepare_multimodal_messages(prompt, num_images=num_images)
 
         prompts_text = [maybe_apply_chat_template(example, self.processing_class)["prompt"] for example in inputs]
@@ -1124,7 +1124,6 @@ class GRPOTrainer(Trainer):
             padding=True,
             padding_side="left",
             add_special_tokens=False,
-            max_length=8192,
             **kwargs,
         )
         prompt_inputs = super()._prepare_inputs(prompt_inputs)
