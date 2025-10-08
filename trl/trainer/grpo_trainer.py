@@ -817,6 +817,7 @@ class GRPOTrainer(Trainer):
         image_grid_thw=None,
         pixel_attention_mask=None,
         image_sizes=None,
+        debug=False
     ) -> dict[str, Optional[torch.Tensor]]:
         """Compute log-probs and (optionally) entropies for each token."""
         batch_size = batch_size or input_ids.size(0)  # Chunk inputs into smaller batches to reduce memory peak
@@ -824,9 +825,11 @@ class GRPOTrainer(Trainer):
         all_entropies = []
         img_start_idx = 0
         for start in range(0, input_ids.size(0), batch_size):            
-            input_ids_batch = input_ids[start : start + batch_size]
+            input_ids_batch = input_ids[start : start + batch_size]            
             num_images = count_value_groups_2d(input_ids_batch.cpu(), self.processing_class.image_token_id).sum().item()
-            # print(f"batch {start}: num images {num_images}, total: {img_start_idx + num_images}")
+            if debug:
+                print(f"input_ids_batch shape: {input_ids_batch.shape}, num_images: {num_images}")
+            
             attention_mask_batch = attention_mask[start : start + batch_size]            
             # Build model inputs - check if the model supports logits_to_keep (some models and VLMs don't)
             model_inputs = {"input_ids": input_ids_batch, "attention_mask": attention_mask_batch}
@@ -836,6 +839,10 @@ class GRPOTrainer(Trainer):
                 start_pixel_idx = image_grid_thw[:img_start_idx].prod(-1).sum().item()
                 end_pixel_idx = image_grid_thw[: img_start_idx + num_images].prod(-1).sum().item()
                 model_inputs["pixel_values"] = pixel_values[start_pixel_idx:end_pixel_idx]
+                if debug:
+                    print(f"image_grid_thw shape: {model_inputs['image_grid_thw'].shape}")
+                    print(f"pixel_values shape: {model_inputs['pixel_values'].shape}")
+                    print(f"image tokens in prompt: {(input_ids_batch == 151655).sum().item()}")
             elif pixel_values is not None:
                 model_inputs["pixel_values"] = pixel_values[start * num_images : (start + batch_size) * num_images]
             if pixel_attention_mask is not None:
@@ -849,8 +856,22 @@ class GRPOTrainer(Trainer):
                 model_inputs["logits_to_keep"] = logits_to_keep + 1
 
             model_inputs["use_cache"] = False  # only used in generation; set False to suppress warnings
-
-            logits = model(**model_inputs).logits
+            try:
+                logits = model(**model_inputs).logits            
+            except Exception as e:
+                print(f"Error in model forward: {e}")
+                print(f"input_ids_batch shape: {input_ids_batch.shape}")
+                print(f"attention_mask_batch shape: {attention_mask_batch.shape}")
+                if "pixel_values" in model_inputs:
+                    print(f"pixel_values shape: {model_inputs['pixel_values'].shape}")
+                if "image_grid_thw" in model_inputs:
+                    print(f"image_grid_thw shape: {model_inputs['image_grid_thw'].shape}")
+                if "pixel_attention_mask" in model_inputs:
+                    print(f"pixel_attention_mask shape: {model_inputs['pixel_attention_mask'].shape}")
+                if "image_sizes" in model_inputs:
+                    print(f"image_sizes shape: {model_inputs['image_sizes'].shape}")
+                raise e
+                
             # Exclude the last value: it corresponds to the next token pred
             logits = logits[:, :-1, :]  # (B, L-1, H)
             # Only keep the last logits_to_keep. For model that support logits_to_keep, this is a no-op.
@@ -1402,7 +1423,7 @@ class GRPOTrainer(Trainer):
             generate_every = self.args.steps_per_generation * self.num_iterations  # generation frequency
             if self.args.gradient_accumulation_steps % generate_every != 0 or (
                 self.use_vllm and self.vllm_importance_sampling_correction
-            ):
+            ):                                               
                 old_per_token_logps, _ = self._get_per_token_logps_and_entropies(
                     self.model,
                     prompt_completion_ids,
@@ -1413,6 +1434,7 @@ class GRPOTrainer(Trainer):
                     image_grid_thw=prompt_inputs.get("image_grid_thw"),
                     pixel_attention_mask=prompt_inputs.get("pixel_attention_mask"),
                     image_sizes=prompt_inputs.get("image_sizes"),
+                    debug=False
                 )
             else:
                 old_per_token_logps = None
