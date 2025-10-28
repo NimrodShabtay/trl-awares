@@ -52,7 +52,6 @@ from transformers.utils import (
 
 from ..trainer.model_config import ModelConfig
 
-
 if is_rich_available():
     from rich.console import Console
     from rich.panel import Panel
@@ -64,7 +63,6 @@ if is_comet_available():
 
 if is_peft_available():
     from peft import LoraConfig, PeftConfig
-
 
 logger = logging.get_logger(__name__)
 
@@ -198,10 +196,10 @@ class RewardDataCollatorWithPadding:
         for feature in features:
             # check if the keys are named as expected
             if (
-                "input_ids_chosen" not in feature
-                or "input_ids_rejected" not in feature
-                or "attention_mask_chosen" not in feature
-                or "attention_mask_rejected" not in feature
+                    "input_ids_chosen" not in feature
+                    or "input_ids_rejected" not in feature
+                    or "attention_mask_chosen" not in feature
+                    or "attention_mask_rejected" not in feature
             ):
                 raise ValueError(
                     "The features should include `input_ids_chosen`, `attention_mask_chosen`, `input_ids_rejected` and `attention_mask_rejected`"
@@ -247,10 +245,10 @@ class RewardDataCollatorWithPadding:
 
 
 def pad(
-    tensors: list[torch.Tensor],
-    padding_value: int = 0,
-    padding_side: str = "right",
-    pad_to_multiple_of: Optional[int] = None,
+        tensors: list[torch.Tensor],
+        padding_value: int = 0,
+        padding_side: str = "right",
+        pad_to_multiple_of: Optional[int] = None,
 ) -> torch.Tensor:
     """
     Pads a list of tensors to the same shape along the first dimension.
@@ -426,7 +424,7 @@ class RunningMoments:
 
         new_sum = xs_var * xs_count
         # correct old_sum deviation accounting for the new mean
-        old_sum = self.var * self.count + delta**2 * self.count * xs_count / tot_count
+        old_sum = self.var * self.count + delta ** 2 * self.count * xs_count / tot_count
         tot_sum = old_sum + new_sum
 
         self.mean += (delta * xs_count / tot_count).item()
@@ -457,7 +455,7 @@ class RunningMoments:
 
 @torch.no_grad()
 def get_global_statistics(
-    accelerator, xs: torch.Tensor, mask=None, device="cpu"
+        accelerator, xs: torch.Tensor, mask=None, device="cpu"
 ) -> tuple[torch.Tensor, torch.Tensor, int]:
     """
     Computes element-wise mean and variance of the tensor across processes. Reference:
@@ -600,7 +598,8 @@ def get_quantization_config(model_args: ModelConfig) -> Optional[BitsAndBytesCon
     if model_args.load_in_4bit:
         quantization_config = BitsAndBytesConfig(
             load_in_4bit=True,
-            bnb_4bit_compute_dtype=model_args.dtype,  # For consistency with model weights, we use the same value as `dtype`
+            bnb_4bit_compute_dtype=model_args.dtype,
+            # For consistency with model weights, we use the same value as `dtype`
             bnb_4bit_quant_type=model_args.bnb_4bit_quant_type,
             bnb_4bit_use_double_quant=model_args.use_bnb_nested_quant,
             bnb_4bit_quant_storage=model_args.dtype,
@@ -661,7 +660,7 @@ def get_exp_cap(value, decimal=4):
     """
     vdtype_max = torch.zeros([1]).to(value.dtype) + torch.finfo(value.dtype).max
     vdtype_log_max = torch.log(vdtype_max).to(value.device)
-    return torch.floor(vdtype_log_max * 10**decimal) / 10**decimal if decimal > 0 else vdtype_log_max
+    return torch.floor(vdtype_log_max * 10 ** decimal) / 10 ** decimal if decimal > 0 else vdtype_log_max
 
 
 def cap_exp(value, cap=-1):
@@ -765,7 +764,7 @@ class OnPolicyConfig(TrainingArguments):
         default=10,
         metadata={
             "help": "Log every X updates steps. Should be an integer or a float in range `[0,1)`. If smaller than 1, "
-            "will be interpreted as ratio of total training steps."
+                    "will be interpreted as ratio of total training steps."
         },
     )
     gradient_checkpointing: bool = field(
@@ -778,8 +777,8 @@ class OnPolicyConfig(TrainingArguments):
         default=None,
         metadata={
             "help": "Whether to use bf16 (mixed) precision instead of 32-bit. Requires Ampere or higher NVIDIA "
-            "architecture or Intel XPU or using CPU (use_cpu) or Ascend NPU. If not set, it defaults to `True` if "
-            "`fp16` is not set."
+                    "architecture or Intel XPU or using CPU (use_cpu) or Ascend NPU. If not set, it defaults to `True` if "
+                    "`fp16` is not set."
         },
     )
 
@@ -817,14 +816,14 @@ class OnPolicyConfig(TrainingArguments):
         default=None,
         metadata={
             "help": "Specifies the stop token to use for text generation. This parameter is mutually exclusive with "
-            "`stop_token_id`."
+                    "`stop_token_id`."
         },
     )
     stop_token_id: Optional[int] = field(
         default=None,
         metadata={
             "help": "Specifies the ID of the stop token to use for text generation. If `None`, no stop token ID is "
-            "applied, unless `stop_token` is specified. This parameter is mutually exclusive with `stop_token`."
+                    "applied, unless `stop_token` is specified. This parameter is mutually exclusive with `stop_token`."
         },
     )
     temperature: float = field(
@@ -835,8 +834,8 @@ class OnPolicyConfig(TrainingArguments):
         default=None,
         metadata={
             "help": "Penalty applied to the score when the model fails to generate an EOS token. This is useful to "
-            "encourage to generate completions shorter than the maximum length (`max_new_tokens`). The penalty must be "
-            "a positive value."
+                    "encourage to generate completions shorter than the maximum length (`max_new_tokens`). The penalty must be "
+                    "a positive value."
         },
     )
     sft_model_path: str = field(
@@ -863,7 +862,7 @@ class OnPolicyConfig(TrainingArguments):
         default=None,
         metadata={
             "help": "Batch size across devices (HF's `per_device_train_batch_size` * `world_size` * "
-            "`gradient_accumulation_steps`)."
+                    "`gradient_accumulation_steps`)."
         },
     )
     local_mini_batch_size: Optional[int] = field(
@@ -909,7 +908,7 @@ def first_true_indices(bools: torch.Tensor, dtype=torch.long) -> torch.Tensor:
 
 
 def get_reward(
-    model: torch.nn.Module, query_responses: torch.Tensor, pad_token_id: int, context_length: int
+        model: torch.nn.Module, query_responses: torch.Tensor, pad_token_id: int, context_length: int
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """
     Computes the reward logits and the rewards for a given model and query responses.
@@ -959,9 +958,9 @@ def get_reward(
 
 
 def forward(
-    model: torch.nn.Module,
-    query_responses: torch.Tensor,
-    pad_token_id: int,
+        model: torch.nn.Module,
+        query_responses: torch.Tensor,
+        pad_token_id: int,
 ) -> ModelOutput:
     """
     Performs a forward pass through the model with the given query responses and pad token ID.
@@ -991,7 +990,7 @@ def forward(
 
 
 def prepare_deepspeed(
-    model: torch.nn.Module, per_device_train_batch_size: int, fp16: bool = False, bf16: bool = False
+        model: torch.nn.Module, per_device_train_batch_size: int, fp16: bool = False, bf16: bool = False
 ) -> torch.nn.Module:
     """
     Prepares the model for training with DeepSpeed (both for stage 2 and 3), configuring the appropriate settings based
@@ -1072,7 +1071,7 @@ def truncate_response(stop_token_id: int, pad_token_id: int, responses: torch.Te
 
 
 def generate(
-    lm_backbone: torch.nn.Module, queries: torch.Tensor, pad_token_id: int, generation_config: GenerationConfig
+        lm_backbone: torch.nn.Module, queries: torch.Tensor, pad_token_id: int, generation_config: GenerationConfig
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """
     Generates sequences from the language model backbone in a way that does not affect padding tokens.
@@ -1112,17 +1111,17 @@ def generate(
 
 @torch.no_grad()
 def batch_generation(
-    model: torch.nn.Module,
-    queries: torch.Tensor,
-    local_rollout_forward_batch_size: int,
-    pad_token_id: int,
-    generation_config: GenerationConfig,
+        model: torch.nn.Module,
+        queries: torch.Tensor,
+        local_rollout_forward_batch_size: int,
+        pad_token_id: int,
+        generation_config: GenerationConfig,
 ):
     query_responses = []
     logitss = []
     batch_size = queries.shape[0]
     for i in range(0, batch_size, local_rollout_forward_batch_size):
-        query = queries[i : i + local_rollout_forward_batch_size]
+        query = queries[i: i + local_rollout_forward_batch_size]
         query_response, logits = generate(
             model,
             query,
@@ -1144,13 +1143,13 @@ def batch_generation(
 
 
 def add_bos_token_if_needed(
-    bos_token_id: Optional[int],
-    prompt_len_input_ids: int,
-    prompt_tokens: dict[str, list[int]],
-    chosen_prompt_len_input_ids: int,
-    chosen_tokens: dict[str, list[int]],
-    rejected_prompt_len_input_ids: int,
-    rejected_tokens: dict[str, list[int]],
+        bos_token_id: Optional[int],
+        prompt_len_input_ids: int,
+        prompt_tokens: dict[str, list[int]],
+        chosen_prompt_len_input_ids: int,
+        chosen_tokens: dict[str, list[int]],
+        rejected_prompt_len_input_ids: int,
+        rejected_tokens: dict[str, list[int]],
 ):
     if bos_token_id is not None:
         if prompt_len_input_ids == 0 or bos_token_id != prompt_tokens["prompt_input_ids"][0]:
@@ -1166,7 +1165,7 @@ def add_bos_token_if_needed(
 
 
 def add_eos_token_if_needed(
-    eos_token_id: int, chosen_tokens: dict[str, list[int]], rejected_tokens: dict[str, list[int]]
+        eos_token_id: int, chosen_tokens: dict[str, list[int]], rejected_tokens: dict[str, list[int]]
 ):
     if len(chosen_tokens["input_ids"]) == 0 or eos_token_id != chosen_tokens["input_ids"][-1]:
         chosen_tokens["input_ids"].append(eos_token_id)
@@ -1178,7 +1177,7 @@ def add_eos_token_if_needed(
 
 
 def truncate_right(
-    input_ids: torch.Tensor, stop_token_id: int, pad_token_id: int
+        input_ids: torch.Tensor, stop_token_id: int, pad_token_id: int
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """
     Truncates the input tensor from the right side after the first occurrence of the stop token.
@@ -1243,17 +1242,17 @@ def decode_and_strip_padding(inputs: torch.Tensor, tokenizer: PreTrainedTokenize
 
 
 def generate_model_card(
-    base_model: Optional[str],
-    model_name: str,
-    hub_model_id: str,
-    dataset_name: Optional[str],
-    tags: list[str],
-    wandb_url: Optional[str],
-    trainer_name: str,
-    trainer_citation: Optional[str] = None,
-    paper_title: Optional[str] = None,
-    paper_id: Optional[str] = None,
-    comet_url: Optional[str] = None,
+        base_model: Optional[str],
+        model_name: str,
+        hub_model_id: str,
+        dataset_name: Optional[str],
+        tags: list[str],
+        wandb_url: Optional[str],
+        trainer_name: str,
+        trainer_citation: Optional[str] = None,
+        paper_title: Optional[str] = None,
+        paper_id: Optional[str] = None,
+        comet_url: Optional[str] = None,
 ) -> ModelCard:
     """
     Generate a `ModelCard` from a template.
@@ -1515,12 +1514,12 @@ def entropy_from_logits(logits: torch.Tensor, chunk_size: int = 128) -> torch.Te
 
 
 def print_prompt_completions_sample(
-    prompts: list[str],
-    completions: list[str],
-    rewards: dict[str, list[float]],
-    advantages: list[float],
-    step: int,
-    num_samples: int = None,
+        prompts: list[str],
+        completions: list[str],
+        rewards: dict[str, list[float]],
+        advantages: list[float],
+        step: int,
+        num_samples: int = None,
 ) -> None:
     """
     Print out a sample of model completions to the console with multiple reward metrics.
@@ -1597,7 +1596,7 @@ def print_prompt_completions_sample(
         table.add_row(Text(prompts[i]), Text(completions[i]), *reward_values, f"{advantages[i]:.2f}")
         table.add_section()  # Adds a separator between rows
 
-    panel = Panel(table , expand=False, title=f"Step {step}", border_style="bold white")
+    panel = Panel(table, expand=False, title=f"Step {step}", border_style="bold white")
     console.print(panel)
 
 
@@ -1651,13 +1650,13 @@ class RepeatSampler(Sampler):
     """
 
     def __init__(
-        self,
-        data_source: Sized,
-        mini_repeat_count: int,
-        batch_size: int = 1,
-        repeat_count: int = 1,
-        shuffle: bool = True,
-        seed: Optional[int] = None,
+            self,
+            data_source: Sized,
+            mini_repeat_count: int,
+            batch_size: int = 1,
+            repeat_count: int = 1,
+            shuffle: bool = True,
+            seed: Optional[int] = None,
     ):
         self.data_source = data_source
         self.mini_repeat_count = mini_repeat_count
@@ -1681,7 +1680,7 @@ class RepeatSampler(Sampler):
 
         #    [2, 4, 3, 1, 0, 6, 5]
         # -> [[2, 4, 3], [1, 0, 6], [5]]  (batch_size = 3)
-        indexes = [indexes[i : i + self.batch_size] for i in range(0, len(indexes), self.batch_size)]
+        indexes = [indexes[i: i + self.batch_size] for i in range(0, len(indexes), self.batch_size)]
 
         #    [[2, 4, 3], [1, 0, 6], [5]]
         # -> [[2, 4, 3], [1, 0, 6]]
@@ -1717,7 +1716,7 @@ def nanstd(tensor: torch.Tensor) -> torch.Tensor:
 
 
 def split_tensor_dict(
-    tensor_dict: dict[str, Optional[torch.Tensor]], num_chunks: int
+        tensor_dict: dict[str, Optional[torch.Tensor]], num_chunks: int
 ) -> list[dict[str, Optional[torch.Tensor]]]:
     """
     Splits a dictionary of tensors along the first dimension into `num_chunks` equal parts.
@@ -1735,20 +1734,15 @@ def split_tensor_dict(
     ]
     ```
     """
-    IMAGE_KEYS = ['pixel_values', 'image_grid_thw', 'image_sizes']
-    first_tensor = next(tensor for tensor in tensor_dict.values() if tensor is not None)
-    num_images_in_sample = tensor_dict["num_images_per_sample"]
-    chunk_size = first_tensor.shape[0] // num_chunks
+    num_images_per_sample = tensor_dict["num_images_per_sample"]
+    batch_size = len(num_images_per_sample)
+    chunk_size = batch_size // num_chunks
     chunks = []
     for i in range(num_chunks):
         chunk_dict = {}
         for key, tensor in tensor_dict.items():
             if tensor is not None and (isinstance(tensor, list) or tensor.ndim > 0):
-                if key in IMAGE_KEYS:
-                    total_num_images = sum(num_images_in_sample[i * chunk_size : (i + 1) * chunk_size])
-                    chunk_dict[key] = tensor[i * total_num_images : (i + 1) * total_num_images]
-                else:
-                    chunk_dict[key] = tensor[i * chunk_size : (i + 1) * chunk_size]
+                chunk_dict[key] = tensor[i * chunk_size: (i + 1) * chunk_size]
             elif tensor is not None and tensor.ndim == 0:
                 chunk_dict[key] = tensor
             else:
@@ -1773,34 +1767,24 @@ def shuffle_sequence_dict(seq_dict: dict[str, Optional[Sequence]]) -> dict[str, 
      'y': ['b', 'a', 'c']}
     ```
     """
-    # Determine batch size from the first non-None sequence
-    batch_size = len(next(v for v in seq_dict.values() if v is not None))
-    permutation = torch.randperm(batch_size)
+    # Determine batch size from num_images_per_sample
     num_images_per_sample = seq_dict['num_images_per_sample']
+    batch_size = len(num_images_per_sample)
+    permutation = torch.randperm(batch_size)
+
     def permute(v: Optional[Sequence]) -> Optional[Sequence]:
         if v is None:
             return None
-        if isinstance(v, torch.Tensor) and v.ndim == 0:
+        elif isinstance(v, torch.Tensor) and v.ndim == 0:
             return v
-        if isinstance(v, torch.Tensor) and v.ndim >= 1:
-            if v.shape[0] > batch_size:
-                result = []
-                for i in permutation:
-                    n_imgs = num_images_per_sample[i]
-                    result.extend([v[n_imgs * i + j] for j in range(n_imgs)]) 
-                return torch.stack(result)
-            else:
-                return v[permutation]
-        
-        # For multi-image per prompt -> currently assuming two images only!
-        if len(v) > batch_size:            
-            result = []
-            for i in permutation:
-                n_imgs = num_images_per_sample[i]
-                result.extend([v[n_imgs*i + j] for j in range(n_imgs)]) 
-            return result
-        else:
+        elif isinstance(v, torch.Tensor) and v.ndim >= 1:
+            assert v.shape[0] == batch_size, f'Invalid tensor shape: {v.shape} != {batch_size}'
+            return v[permutation]
+        elif isinstance(v, list):
+            assert len(v) == batch_size, f'Invalid list length: {v} != {batch_size}'
             return [v[i] for i in permutation]
+        else:
+            raise ValueError(f'Invalid value type: {v.__class__}')
 
     return {key: permute(val) for key, val in seq_dict.items()}
 
@@ -1845,17 +1829,31 @@ def split_pixel_values_by_grid(batch: dict[str, torch.Tensor]) -> dict[str, Unio
     Splits `batch["pixel_values"]` into a list of tensors based on the product of each row in
     `batch["image_grid_thw"]`, while keeping other entries unchanged.
     """
-    if "image_grid_thw" not in batch or "pixel_values" not in batch:
+    num_images = batch['num_images_per_sample']
+    img_offset = [sum(num_images[:i]) for i in range(len(num_images))]
+
+    if "image_grid_thw" in batch and "pixel_values" in batch:
+        # qwen
+        image_grid_thw = batch["image_grid_thw"]
+        split_image_grid_thw = [image_grid_thw[start: start + num] for start, num in zip(img_offset, num_images)]
+
+        pixel_values = batch["pixel_values"]  # [total, feature_dim]
+        split_lengths = [grid.prod(dim=1).sum().item() for grid in split_image_grid_thw]
+        if sum(split_lengths) != pixel_values.size(0):
+            raise ValueError(
+                f"Mismatch: sum(lengths) = {sum(split_lengths)} != pixel_values.size(0) = {pixel_values.size(0)}")
+        split_pixel_values = list(torch.split(batch["pixel_values"], split_lengths, dim=0))
+
+        return {**batch, "image_grid_thw": split_image_grid_thw, "pixel_values": split_pixel_values}
+
+    elif "image_sizes" in batch and "pixel_values" in batch:
+        # llava-next
+        split_image_sizes = [batch["image_sizes"][start: start + num] for start, num in zip(img_offset, num_images)]
+        split_pixel_values = [batch["pixel_values"][start: start + num] for start, num in zip(img_offset, num_images)]
+        return {**batch, "image_sizes": split_image_sizes, "pixel_values": split_pixel_values}
+    else:
+        # no image data
         return batch
-
-    lengths = batch["image_grid_thw"].prod(dim=1).tolist()  # [batch_size]
-    pixel_values = batch["pixel_values"]  # [total, feature_dim]
-
-    if sum(lengths) != pixel_values.size(0):
-        raise ValueError(f"Mismatch: sum(lengths) = {sum(lengths)} != pixel_values.size(0) = {pixel_values.size(0)}")
-
-    split_values = list(torch.split(batch["pixel_values"], lengths, dim=0))
-    return {**batch, "pixel_values": split_values}
 
 
 def unsplit_pixel_values_by_grid(batch: dict[str, Union[torch.Tensor, list[torch.Tensor]]]) -> dict[str, torch.Tensor]:
@@ -1863,17 +1861,22 @@ def unsplit_pixel_values_by_grid(batch: dict[str, Union[torch.Tensor, list[torch
     Opposite of `split_pixel_values_by_grid`. Merges a list of tensors in `batch["pixel_values"]` back into a single
     tensor along the first dimension.
     """
-    pixel_values = batch.get("pixel_values")
-
-    if isinstance(pixel_values, list):
-        merged = torch.cat(pixel_values, dim=0)
-        return {**batch, "pixel_values": merged}
+    if "image_grid_thw" in batch and "pixel_values" in batch:
+        # qwen
+        image_keys = ['image_grid_thw', 'pixel_values']
+    elif "image_sizes" in batch and "pixel_values" in batch:
+        # llava-next
+        image_keys = ['image_sizes', 'pixel_values']
     else:
-        return batch
+        # no image data
+        image_keys = []
+
+    merged = {key: torch.cat(batch[key], dim=0) for key in image_keys}
+    return {**batch, **merged}
 
 
 def truncate_with_protected_tokens(
-    ids: torch.Tensor, mask: torch.Tensor, target_length: int, protected_tokens: list[int]
+        ids: torch.Tensor, mask: torch.Tensor, target_length: int, protected_tokens: list[int]
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """
     Truncate tensors to target length while preserving protected tokens.
